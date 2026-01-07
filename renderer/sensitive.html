@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>AI Chat</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="../node_modules/prismjs/prism.js"></script>
+    <script src="../node_modules/prismjs/components/prism-javascript.js"></script>
+    <script src="../node_modules/prismjs/components/prism-python.js"></script>
+    <script src="../node_modules/prismjs/components/prism-css.js"></script>
+    <script src="../node_modules/prismjs/components/prism-html.js"></script>
+    <link rel="stylesheet" href="../node_modules/prismjs/themes/prism-dark.css">
+</head>
+<body>
+    <div class="drag-header">
+        <button id="audio-btn" class="btn-secondary">🎤 Audio</button>
+        <button id="notes-btn" class="btn-secondary">Notes</button>
+        <button id="close-sensitive-btn" class="btn-close">×</button>
+    </div>
+    <div id="sensitive-chat-messages" class="chat-messages"></div>
+    <div class="chat-input">
+        <textarea id="sensitive-message-input" placeholder="Ask AI anything..." rows="3"></textarea>
+        <button id="sensitive-send-btn" class="btn-secondary">Send</button>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const sendBtn = document.getElementById('sensitive-send-btn');
+            const messageInput = document.getElementById('sensitive-message-input');
+            const chatMessages = document.getElementById('sensitive-chat-messages');
+            const closeSensitiveBtn = document.getElementById('close-sensitive-btn');
+            const notesBtn = document.getElementById('notes-btn');
+
+            // Ensure inputs are enabled on page load with delay
+            setTimeout(() => {
+                messageInput.disabled = false;
+                sendBtn.disabled = false;
+                messageInput.removeAttribute('disabled');
+                sendBtn.removeAttribute('disabled');
+                messageInput.focus();
+            }, 100);
+
+            const sendMessage = async () => {
+                const message = messageInput.value.trim();
+                if (!message) return;
+
+                // Disable input during processing
+                messageInput.disabled = true;
+                sendBtn.disabled = true;
+
+                addMessage(message, 'user');
+                messageInput.value = '';
+
+                const loadingDiv = addMessage('Thinking...', 'ai');
+                
+                try {
+                    const response = await window.electronAPI.chatWithAI(message);
+                    loadingDiv.innerHTML = formatCodeResponse(response);
+                    setTimeout(() => {
+                        if (window.Prism) {
+                            Prism.highlightAllUnder(loadingDiv);
+                        }
+                    }, 100);
+                } catch (error) {
+                    loadingDiv.textContent = `Error: ${error.message}`;
+                } finally {
+                    // Re-enable input after processing
+                    messageInput.disabled = false;
+                    sendBtn.disabled = false;
+                    messageInput.focus();
+                }
+            };
+
+            sendBtn?.addEventListener('click', sendMessage);
+            messageInput?.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && e.ctrlKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            closeSensitiveBtn?.addEventListener('click', () => {
+                window.close();
+            });
+
+            notesBtn?.addEventListener('click', () => {
+                window.electronAPI.switchToNotes();
+            });
+
+            const audioBtn = document.getElementById('audio-btn');
+            audioBtn?.addEventListener('click', () => {
+                window.electronAPI.switchToAudio();
+            });
+
+            function addMessage(text, sender) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${sender}`;
+                messageDiv.textContent = text;
+                chatMessages.appendChild(messageDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                return messageDiv;
+            }
+
+            function formatCodeResponse(text) {
+                // Handle code blocks with language detection
+                text = text.replace(/```(\w+)?\n?([\s\S]*?)```/g, (match, lang, code) => {
+                    const language = lang || 'javascript';
+                    // Escape HTML in code blocks
+                    const escapedCode = code.trim()
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#39;');
+                    return `<pre><code class="language-${language}">${escapedCode}</code></pre>`;
+                });
+                
+                // Handle inline code
+                text = text.replace(/`([^`]+)`/g, (match, code) => {
+                    const escapedCode = code
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#39;');
+                    return `<code class="inline-code">${escapedCode}</code>`;
+                });
+                
+                // Convert line breaks to <br> only outside code blocks
+                text = text.replace(/\n(?![\s\S]*<\/code><\/pre>)/g, '<br>');
+                
+                return text;
+            }
+        });
+    </script>
+</body>
+</html>

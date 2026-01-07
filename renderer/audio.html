@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Live Audio Transcription</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="audioStyles.css">
+</head>
+<body>
+    <div class="drag-header">
+        <button id="back-btn" class="btn-secondary">← Chat</button>
+        <span id="audio-status" class="status-idle">⚪ Ready</span>
+        <button id="close-audio-btn" class="btn-close">×</button>
+    </div>
+    
+    <div class="audio-container">
+        <!-- Controls -->
+        <div class="audio-controls">
+            <button id="start-audio-btn" class="btn-primary btn-large">
+                🎤 Start Capture
+            </button>
+            <button id="stop-audio-btn" class="btn-danger btn-large" disabled>
+                ⏹ Stop
+            </button>
+            <button id="clear-conversation-btn" class="btn-secondary">
+                🗑 Clear
+            </button>
+        </div>
+        
+        <!-- Info banner -->
+        <div class="info-banner">
+            <p>🎤 Click "Start Capture" to record from your microphone.</p>
+            <p>💡 Tip: For YouTube audio, use a virtual audio cable or play through speakers near your mic.</p>
+        </div>
+        
+        <!-- Transcript panel -->
+        <div class="panel transcript-panel">
+            <h3>📝 Live Transcript</h3>
+            <div id="transcript-container" class="content-area"></div>
+        </div>
+        
+        <!-- AI Response panel -->
+        <div class="panel ai-panel">
+            <h3>🤖 AI Response</h3>
+            <div id="ai-response-container" class="content-area"></div>
+        </div>
+    </div>
+
+    <!-- Load audio modules -->
+    <script src="audioCapture.js"></script>
+    <script src="audioUI.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize audio pipeline UI
+            const audioPipeline = new AudioPipelineUI({
+                startBtnId: 'start-audio-btn',
+                stopBtnId: 'stop-audio-btn',
+                statusId: 'audio-status',
+                transcriptId: 'transcript-container',
+                aiResponseId: 'ai-response-container',
+                clearBtnId: 'clear-conversation-btn'
+            });
+
+            // Navigation buttons
+            document.getElementById('back-btn')?.addEventListener('click', () => {
+                if (audioPipeline) audioPipeline.stopCapture();
+                window.electronAPI.switchToChat();
+            });
+
+            document.getElementById('close-audio-btn')?.addEventListener('click', () => {
+                if (audioPipeline) audioPipeline.stopCapture();
+                window.electronAPI.closeApp();
+            });
+
+            // Cleanup on page unload
+            window.addEventListener('beforeunload', () => {
+                audioPipeline.destroy();
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "electron-secure-ai-app",
+  "version": "1.0.0",
+  "description": "Secure Electron app with content protection and AI integration",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "keywords": [
+    "electron",
+    "ai",
+    "security",
+    "content-protection"
+  ],
+  "author": "Sonu Kumar",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^22.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1",
+    "form-data": "^4.0.5",
+    "node-fetch": "^2.7.0",
+    "openai": "^4.20.1",
+    "prismjs": "^1.29.0"
+  }
+}

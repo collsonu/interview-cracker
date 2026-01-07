@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Q&A Notes</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="drag-header">
+        <button id="back-btn" class="btn-secondary">← Chat</button>
+        <button id="toggle-view-btn" class="btn-secondary">View Saved</button>
+        <button id="close-notes-btn" class="btn-close">×</button>
+    </div>
+    
+    <div id="edit-view">
+        <div id="notes-container" class="notes-container">
+            <div class="note-item">
+                <div class="question-section">
+                    <label>Question:</label>
+                    <textarea class="question-input" placeholder="Enter your question..."></textarea>
+                </div>
+                <div class="answer-section">
+                    <label>Answer:</label>
+                    <textarea class="answer-input" placeholder="Enter your answer..."></textarea>
+                </div>
+                <button class="delete-note-btn">Delete</button>
+            </div>
+        </div>
+        <div class="notes-controls">
+            <button id="add-note-btn" class="btn-primary">+ Add Note</button>
+            <button id="save-notes-btn" class="btn-secondary">Save All</button>
+        </div>
+    </div>
+    
+    <div id="view-saved" style="display: none; height: 100%; flex-direction: column;">
+        <div class="search-container">
+            <input type="text" id="search-input" class="search-input" placeholder="Search questions...">
+        </div>
+        <div id="saved-notes-container" class="saved-notes"></div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const backBtn = document.getElementById('back-btn');
+            const closeBtn = document.getElementById('close-notes-btn');
+            const addNoteBtn = document.getElementById('add-note-btn');
+            const saveNotesBtn = document.getElementById('save-notes-btn');
+            const notesContainer = document.getElementById('notes-container');
+            const toggleViewBtn = document.getElementById('toggle-view-btn');
+            const editView = document.getElementById('edit-view');
+            const viewSaved = document.getElementById('view-saved');
+            const searchInput = document.getElementById('search-input');
+            const savedNotesContainer = document.getElementById('saved-notes-container');
+            let isViewingSaved = false;
+
+            // Load saved notes
+            loadNotes();
+
+            // Ensure all inputs are enabled on page load with delay
+            setTimeout(() => {
+                document.querySelectorAll('input, textarea, button').forEach(element => {
+                    element.disabled = false;
+                    element.removeAttribute('disabled');
+                });
+            }, 100);
+
+            backBtn?.addEventListener('click', () => {
+                window.electronAPI.switchToChat();
+            });
+
+            closeBtn?.addEventListener('click', () => {
+                window.close();
+            });
+
+            addNoteBtn?.addEventListener('click', () => {
+                addNewNote();
+            });
+
+            saveNotesBtn?.addEventListener('click', () => {
+                saveNotes();
+                displaySavedNotes();
+            });
+
+            toggleViewBtn?.addEventListener('click', () => {
+                toggleView();
+            });
+
+            searchInput?.addEventListener('input', (e) => {
+                filterNotes(e.target.value);
+            });
+
+            function addNewNote() {
+                const noteItem = document.createElement('div');
+                noteItem.className = 'note-item';
+                noteItem.innerHTML = `
+                    <div class="question-section">
+                        <label>Question:</label>
+                        <textarea class="question-input" placeholder="Enter your question..."></textarea>
+                    </div>
+                    <div class="answer-section">
+                        <label>Answer:</label>
+                        <textarea class="answer-input" placeholder="Enter your answer..."></textarea>
+                    </div>
+                    <button class="delete-note-btn">Delete</button>
+                `;
+                
+                noteItem.querySelector('.delete-note-btn').addEventListener('click', () => {
+                    noteItem.remove();
+                });
+
+                notesContainer.appendChild(noteItem);
+            }
+
+            function saveNotes() {
+                const notes = [];
+                document.querySelectorAll('.note-item').forEach(item => {
+                    const question = item.querySelector('.question-input').value;
+                    const answer = item.querySelector('.answer-input').value;
+                    if (question || answer) {
+                        notes.push({ question, answer });
+                    }
+                });
+                localStorage.setItem('qaNotes', JSON.stringify(notes));
+                alert('Notes saved!');
+            }
+
+            function toggleView() {
+                isViewingSaved = !isViewingSaved;
+                if (isViewingSaved) {
+                    editView.style.display = 'none';
+                    viewSaved.style.display = 'flex';
+                    toggleViewBtn.textContent = 'Edit Notes';
+                    displaySavedNotes();
+                } else {
+                    editView.style.display = 'block';
+                    viewSaved.style.display = 'none';
+                    toggleViewBtn.textContent = 'View Saved';
+                }
+            }
+
+            function displaySavedNotes() {
+                const savedNotes = localStorage.getItem('qaNotes');
+                if (savedNotes) {
+                    const notes = JSON.parse(savedNotes);
+                    savedNotesContainer.innerHTML = '';
+                    notes.forEach((note, index) => {
+                        const noteDiv = document.createElement('div');
+                        noteDiv.className = 'saved-note-item';
+                        const escapedQuestion = note.question
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;');
+                        const escapedAnswer = note.answer
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;');
+                        noteDiv.innerHTML = `
+                            <div class="saved-question">${escapedQuestion}</div>
+                            <div class="saved-answer">${escapedAnswer}</div>
+                        `;
+                        noteDiv.addEventListener('click', () => {
+                            noteDiv.classList.toggle('expanded');
+                        });
+                        savedNotesContainer.appendChild(noteDiv);
+                    });
+                }
+            }
+
+            function filterNotes(searchTerm) {
+                const noteItems = savedNotesContainer.querySelectorAll('.saved-note-item');
+                noteItems.forEach(item => {
+                    const question = item.querySelector('.saved-question').textContent.toLowerCase();
+                    if (question.includes(searchTerm.toLowerCase())) {
+                        item.style.display = 'block';
+                    } else {
+                        item.style.display = 'none';
+                    }
+                });
+            }
+
+            function loadNotes() {
+                const savedNotes = localStorage.getItem('qaNotes');
+                if (savedNotes) {
+                    const notes = JSON.parse(savedNotes);
+                    notesContainer.innerHTML = '';
+                    notes.forEach(note => {
+                        const noteItem = document.createElement('div');
+                        noteItem.className = 'note-item';
+                        noteItem.innerHTML = `
+                            <div class="question-section">
+                                <label>Question:</label>
+                                <textarea class="question-input" placeholder="Enter your question...">${note.question}</textarea>
+                            </div>
+                            <div class="answer-section">
+                                <label>Answer:</label>
+                                <textarea class="answer-input" placeholder="Enter your answer...">${note.answer}</textarea>
+                            </div>
+                            <button class="delete-note-btn">Delete</button>
+                        `;
+                        
+                        noteItem.querySelector('.delete-note-btn').addEventListener('click', () => {
+                            noteItem.remove();
+                        });
+
+                        notesContainer.appendChild(noteItem);
+                    });
+                }
+            }
+
+            // Add delete event listeners to existing notes
+            document.querySelectorAll('.delete-note-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.target.closest('.note-item').remove();
+                });
+            });
+        });
+    </script>
+</body>
+</html>
